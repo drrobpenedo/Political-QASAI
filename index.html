@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Quantum Multi-Agentic Campaign Manager (Live Demo)</title>
+<style>
+  :root{
+    --bg:#0b0f14;--card:#131a22;--muted:#9bb0c5;--text:#e8f0fa;
+    --accent:#5da9ff;--accent2:#8df5c5;--warn:#ffb86b;--danger:#ff6b6b;--ok:#6bff95;--grid:#1d2733;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;background:linear-gradient(180deg,#0b0f14,#0d141c 35%,#0b0f14);color:var(--text)}
+  header{padding:22px 16px;text-align:center;border-bottom:1px solid var(--grid)}
+  h1{margin:0 0 8px;font-size:clamp(20px,3vw,28px)}
+  .sub{color:var(--muted);font-size:13px}
+  main{max-width:1200px;margin:0 auto;padding:16px;display:grid;gap:16px}
+  .card{background:var(--card);border:1px solid var(--grid);border-radius:12px;padding:14px;box-shadow:0 10px 20px rgba(0,0,0,.25)}
+  .grid-2{display:grid;gap:16px}
+  .grid-3{display:grid;gap:16px}
+  @media(min-width:900px){.grid-2{grid-template-columns:1fr 1fr}.grid-3{grid-template-columns:1fr 1fr 1fr}}
+  label{font-size:13px;color:var(--muted)}
+  input,select,button{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--grid);background:#0f1620;color:var(--text)}
+  button{cursor:pointer;background:linear-gradient(135deg,var(--accent),#63ffd7);color:#051018;font-weight:700;border:none}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .tag{font-size:12px;border:1px solid var(--grid);padding:4px 8px;border-radius:999px;color:var(--muted)}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .kpi{background:#0f1620;border:1px solid var(--grid);border-radius:10px;padding:10px;min-height:78px}
+  .kpi .name{font-size:12px;color:var(--muted)}
+  .kpi .val{font-size:20px;font-weight:800;letter-spacing:.2px}
+  canvas{width:100%;height:260px;background:#0b121a;border-radius:10px;border:1px solid var(--grid)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:8px;border-bottom:1px solid var(--grid);text-align:left}
+  th{color:var(--muted);font-weight:600}
+  .headline{padding:8px;border:1px solid var(--grid);border-radius:8px;background:#0f1620;margin-bottom:8px;display:flex;gap:8px;justify-content:space-between;align-items:center}
+  .muted{color:var(--muted)} .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--danger)}
+  .footer{color:var(--muted);font-size:12px;text-align:center;padding:10px}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace}
+</style>
+</head>
+<body>
+<header>
+  <h1>Quantum Multi-Agentic Campaign Manager (Live Demo)</h1>
+  <div class="sub">Educational demo • Simulated data only • No external libraries • No network calls</div>
+</header>
+
+<main>
+  <!-- Controls -->
+  <section class="card">
+    <h3 style="margin-top:0">Inputs</h3>
+    <div class="grid-2">
+      <div class="grid-2">
+        <div>
+          <label>Candidate Name</label>
+          <input id="inpName" placeholder="Alex Rivera"/>
+        </div>
+        <div>
+          <label>Affiliation</label>
+          <select id="inpParty"><option>Democrat</option><option>Republican</option></select>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label>District</label>
+          <input id="inpDistrict" type="number" placeholder="13"/>
+        </div>
+        <div>
+          <label>Race Type</label>
+          <select id="inpRace"><option>General</option><option>Primary</option></select>
+        </div>
+      </div>
+    </div>
+    <div class="btn-row" style="margin-top:10px">
+      <button id="btnGenerate">Generate Demo</button>
+      <button id="btnRegen">Regenerate Seed</button>
+      <button id="btnExport">Export JSON</button>
+      <span class="tag mono" id="metaSeed">seed: —</span>
+      <span class="tag" id="metaInfo">—</span>
+      <span class="tag">Live: <span id="liveState" class="ok">On</span></span>
+      <label class="tag">Speed
+        <select id="speedSel" style="margin-left:6px;background:#0b121a">
+          <option value="1">1×</option>
+          <option value="5">5×</option>
+          <option value="10" selected>10×</option>
+        </select>
+      </label>
+      <button id="btnToggle">Pause/Resume</button>
+    </div>
+    <div class="muted" style="margin-top:6px;font-size:12px">
+      Live mode: 1 sec ≈ <span id="speedNote">10</span> simulated minutes • Candidate remains 1st (+3–12% lead, 38–54% share).
+    </div>
+  </section>
+
+  <!-- Executive Summary -->
+  <section class="card">
+    <div class="kpis">
+      <div class="kpi"><div class="name">Polling (today)</div><div class="val" id="kpiPoll">—</div><div class="muted mono" id="kpiLead">—</div></div>
+      <div class="kpi"><div class="name">Projected Turnout</div><div class="val" id="kpiTurnout">—</div><div class="muted mono" id="kpiRisk">Risk —</div></div>
+      <div class="kpi"><div class="name">Donations Today</div><div class="val" id="kpiDon">—</div><div class="muted mono">Avg ticket: <span id="kpiAvg">$—</span></div></div>
+      <div class="kpi"><div class="name">Comms Today</div><div class="val" id="kpiComms">—</div><div class="muted mono">Email SLA: <span id="kpiEmailRt">—</span></div></div>
+    </div>
+  </section>
+
+  <!-- Polling -->
+  <section class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <h3 style="margin:0">Polling (14d + today)</h3>
+      <span class="tag mono" id="pollingMeta">—</span>
+    </div>
+    <canvas id="pollChart" width="900" height="260"></canvas>
+  </section>
+
+  <!-- Emails -->
+  <section class="card">
+    <h3 style="margin-top:0">Emails (14d + today)</h3>
+    <div class="grid-2">
+      <canvas id="emailChart" width="900" height="260"></canvas>
+      <div class="kpis">
+        <div class="kpi"><div class="name">Sent (today)</div><div class="val" id="emailSentToday">—</div></div>
+        <div class="kpi"><div class="name">Received (today)</div><div class="val" id="emailRecvToday">—</div></div>
+        <div class="kpi"><div class="name">Replied (today)</div><div class="val" id="emailReplToday">—</div></div>
+        <div class="kpi"><div class="name">Avg Reply (hrs)</div><div class="val" id="emailAvgRt">—</div></div>
+        <div class="kpi"><div class="name">Sentiment +</div><div class="val ok" id="emailPos">—</div></div>
+        <div class="kpi"><div class="name">Sentiment −</div><div class="val bad" id="emailNeg">—</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Messaging -->
+  <section class="card">
+    <h3 style="margin-top:0">SMS & Voice (14d + today)</h3>
+    <div class="grid-2">
+      <canvas id="msgChart" width="900" height="260"></canvas>
+      <div class="kpis">
+        <div class="kpi"><div class="name">SMS (today)</div><div class="val" id="smsToday">—</div></div>
+        <div class="kpi"><div class="name">Voice (today)</div><div class="val" id="voiceToday">—</div></div>
+        <div class="kpi"><div class="name">CTR (today)</div><div class="val" id="ctrToday">—</div></div>
+        <div class="kpi"><div class="name">Response Rate (today)</div><div class="val" id="rrToday">—</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Donations -->
+  <section class="card">
+    <h3 style="margin-top:0">Donations (14d + today)</h3>
+    <div class="grid-2">
+      <canvas id="donChart" width="900" height="260"></canvas>
+      <div class="kpis">
+        <div class="kpi"><div class="name">Small Donations %</div><div class="val" id="smallShare">—</div></div>
+        <div class="kpi"><div class="name">Donation Count (today)</div><div class="val" id="donCount">—</div></div>
+        <div class="kpi"><div class="name">Peak Hour (proj)</div><div class="val" id="peakHour">—</div></div>
+        <div class="kpi"><div class="name">3-day Trend</div><div class="val" id="donTrend">—</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Media -->
+  <section class="card">
+    <h3 style="margin:0 0 6px 0">Media Monitoring</h3>
+    <div id="mediaList"></div>
+  </section>
+
+  <!-- Adversaries -->
+  <section class="card">
+    <h3 style="margin:0 0 6px 0">Adversaries</h3>
+    <table id="advTable">
+      <thead><tr><th>Name</th><th>Poll %</th><th>Daily Spend</th><th>Press Sentiment</th><th>Themes</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section class="footer">
+    Educational demo, simulated data only, no PII, no micro-targeted persuasion. Complies with FEC/state election law. Do not use with real data.
+  </section>
+</main>
+
+<script>
+/* ========= Seeded RNG ========= */
+function xmur3(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=(h<<13)|(h>>>19);}return function(){h=Math.imul(h^(h>>>16),2246822507);h=Math.imul(h^(h>>>13),3266489909);h^=h>>>16;return h>>>0;}}
+function mulberry32(a){return function(){let t=(a+=0x6D2B79F5);t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;}}
+function seeded(seed){return mulberry32(xmur3(seed)());}
+const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
+const fmtPct=x=> (x*100).toFixed(1)+"%";
+const fmtUSD=n=> n.toLocaleString(undefined,{style:'currency',currency:'USD',maximumFractionDigits:0});
+
+/* ========= Data model ========= */
+const DAY_POINTS = 15; // last 14 + today
+const mediaPool = [
+  "Local jobs plan draws attention in key precincts",
+  "Town hall sees high turnout amid budget debates",
+  "Education proposal garners cautious optimism",
+  "Small business forum highlights tax concerns",
+  "Infrastructure pledge advances with pilot",
+  "Public safety roundtable weighs priorities",
+  "Healthcare affordability remains top voter issue"
+];
+
+let state = {
+  data:null,
+  live:true,
+  speed:10, // minutes per real second
+  tickId:null,
+  seedSalt:""
+};
+
+function lastDaysISO(n){
+  const arr=[], today=new Date();
+  for(let i=n-1;i>=0;i--){const d=new Date(today);d.setDate(today.getDate()-i);arr.push(d.toISOString().slice(0,10));}
+  return arr;
+}
+
+function baseSeries(rng, min, max, len){
+  return Array.from({length:len}, ()=> Math.round(min + (max-min)*rng()));
+}
+
+function generateData({candidate, party, district, raceType, seedSalt}){
+  const seed = `${candidate}|${party}|${district}|${raceType}|${seedSalt}`;
+  const rng = seeded(seed);
+  const days = lastDaysISO(DAY_POINTS);
+
+  // Polling: keep candidate 38–54% and +3–12% over #2; small gentle drift
+  const lead = 0.03 + 0.09*rng();
+  const baseC = 0.38 + 0.16*rng();
+  const baseA = clamp(baseC - lead - (rng()-0.5)*0.02, 0.18, 0.5);
+  const baseB = clamp(1 - baseC - baseA, 0.03, 0.25);
+  let drift = (rng()-0.5)*0.02;
+
+  const pollC=[], pollA=[], pollB=[];
+  for(let i=0;i<DAY_POINTS;i++){
+    const nC = clamp(baseC + drift*i/(DAY_POINTS-1) + (rng()-0.5)*0.02, 0.38, 0.54);
+    let nA = clamp(baseA - drift*i/(DAY_POINTS-1) + (rng()-0.5)*0.02, 0.18, 0.5);
+    if(nC <= nA+0.03) nA = nC-0.031; // enforce lead floor
+    const nB = clamp(1 - nC - nA, 0.03, 0.25);
+    pollC.push(+(nC*100).toFixed(1));
+    pollA.push(+(nA*100).toFixed(1));
+    pollB.push(+(nB*100).toFixed(1));
+  }
+
+  // Targets for today (full-day goals)
+  const todayTargets = {
+    emailSent: Math.round(900 + rng()*300),
+    emailRecv: Math.round(700 + rng()*400),
+    emailRepl: Math.round(300 + rng()*300),
+    smsTotal: Math.round(1800 + rng()*400),
+    voiceShare: 0.10 + rng()*0.15,
+    donationsUSD: Math.round(13000 + rng()*14000),
+    avgTicket: +(38 + rng()*27).toFixed(2),
+    smallShare: +(0.60 + rng()*0.25).toFixed(2),
+    ctr: +(0.03 + rng()*0.06).toFixed(3),
+    rr: +(0.01 + rng()*0.04).toFixed(3),
+    emailRT: +(2 + rng()*6).toFixed(1)
+  };
+
+  // Past 14 days (complete)
+  function seriesAround(target, spread){ return Array.from({length:DAY_POINTS-1}, ()=> Math.max(1, Math.round(target*(0.85 + (rng()*0.3)) ))); }
+  const emailSentPast = seriesAround(todayTargets.emailSent, .15);
+  const emailRecvPast = seriesAround(todayTargets.emailRecv, .15);
+  const emailReplPast = seriesAround(todayTargets.emailRepl, .2);
+  const smsPast = seriesAround(todayTargets.smsTotal, .1);
+  const voicePast = smsPast.map(v=> Math.round(v*(0.10 + rng()*0.15)));
+  const donPast = seriesAround(todayTargets.donationsUSD, .25);
+  const countPast = donPast.map(v=> Math.round(v / (38 + rng()*27)));
+
+  // Media (fictitious) & adversaries
+  const media = Array.from({length:6}, ()=>({
+    title: mediaPool[Math.floor(rng()*mediaPool.length)],
+    sentiment: +(-0.6 + rng()*1.4).toFixed(2),
+    trend: ["↓","→","↑"][Math.floor(rng()*3)]
+  }));
+  const negShare = media.filter(m=>m.sentiment<0).length/media.length;
+  const risk = (negShare>0.35) ? "medium" : "low";
+  const turnout = ["low","medium","high"][Math.floor(rng()*3)];
+
+  const adv = [
+    {name:"Rival A", poll: pollA.at(-1), spendDaily: Math.round(12000+rng()*8000), pressSentiment:+(-0.3 + rng()*0.5).toFixed(2), themes:["security","taxes","housing"]},
+    {name:"Rival B", poll: pollB.at(-1), spendDaily: Math.round(5000+rng()*4000), pressSentiment:+(-0.1 + rng()*0.4).toFixed(2), themes:["health","education","jobs"]}
+  ];
+
+  // Package data + live accumulator for "today"
+  return {
+    meta:{candidate,party,district:+district,raceType,seed,generatedAt:new Date().toISOString()},
+    days,
+    polling:{c:pollC,a:pollA,b:pollB},
+    email:{sent:[...emailSentPast,0], recv:[...emailRecvPast,0], repl:[...emailReplPast,0], rt:[...Array(DAY_POINTS-1).fill(todayTargets.emailRT), todayTargets.emailRT], sentiment:{pos:0.45, neu:0.4, neg:0.15}},
+    msg:{sms:[...smsPast,0], voice:[...voicePast,0], ctr:[...Array(DAY_POINTS-1).fill(todayTargets.ctr), todayTargets.ctr], rr:[...Array(DAY_POINTS-1).fill(todayTargets.rr), todayTargets.rr]},
+    don:{usd:[...donPast,0], count:[...countPast,0], avg:[...Array(DAY_POINTS-1).fill(todayTargets.avgTicket), todayTargets.avgTicket], small:[...Array(DAY_POINTS-1).fill(todayTargets.smallShare), todayTargets.smallShare], todayHourly:{}},
+    media, adv, risk, turnout,
+    targets: todayTargets,
+    progress: 0 // 0..1 of "today"
+  };
+}
+
+/* ========= Tiny Canvas helpers ========= */
+function drawGrid(ctx,left,top,right,bottom,steps=5){
+  ctx.strokeStyle="#1d2733"; ctx.lineWidth=1;
+  for(let i=0;i<=steps;i++){
+    const y=bottom-(bottom-top)*(i/steps);
+    ctx.beginPath(); ctx.moveTo(left,y); ctx.lineTo(right,y); ctx.stroke();
+  }
+}
+function lineChart(canvas, seriesArr, minY, maxY, colors){
+  const ctx = canvas.getContext("2d");
+  const W=canvas.width, H=canvas.height, left=40, right=W-10, top=10, bottom=H-22;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle="#0b121a"; ctx.fillRect(0,0,W,H);
+  drawGrid(ctx,left,top,right,bottom,5);
+  seriesArr.forEach((arr,idx)=>{
+    ctx.beginPath(); ctx.lineWidth=2; ctx.strokeStyle=colors[idx%colors.length];
+    arr.forEach((v,i)=>{
+      const x = left + (right-left)*(i/(arr.length-1));
+      const y = bottom - (bottom-top)*((v-minY)/(maxY-minY));
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }); ctx.stroke();
+  });
+  // y labels
+  ctx.fillStyle="#9bb0c5"; ctx.font="12px system-ui";
+  for(let i=0;i<=5;i++){ const val=minY+(maxY-minY)*(i/5); const y=bottom-(bottom-top)*(i/5); ctx.fillText(Math.round(val)+"", 5, y+4); }
+}
+function barTriples(canvas,a,b,c){
+  const ctx=canvas.getContext("2d");
+  const W=canvas.width,H=canvas.height,left=40,right=W-10,top=10,bottom=H-22;
+  ctx.clearRect(0,0,W,H); ctx.fillStyle="#0b121a"; ctx.fillRect(0,0,W,H); drawGrid(ctx,left,top,right,bottom,5);
+  const groups=a.length, groupW=(right-left)/groups, barW=groupW/4;
+  const maxY=Math.max(...a,...b,...c)*1.2;
+  for(let i=0;i<groups;i++){
+    const x0=left + i*groupW + groupW/2 - 1.5*barW;
+    [[a[i],"#5da9ff"],[b[i],"#8df5c5"],[c[i],"#ffb86b"]].forEach(([v,color],j)=>{
+      const h=(v/maxY)*(bottom-top), x=x0+j*barW, y=bottom-h; ctx.fillStyle=color; ctx.fillRect(x,y,barW-2,h);
+    });
+  }
+  // y labels
+  ctx.fillStyle="#9bb0c5"; ctx.font="12px system-ui";
+  for(let i=0;i<=5;i++){const v=Math.round(maxY*(i/5)); const y=bottom-(bottom-top)*(i/5); ctx.fillText(v+"",5,y+4);}
+}
+
+/* ========= Rendering ========= */
+function renderAll(){
+  const d = state.data; if(!d) return;
+  // Progressively fill today's values
+  const p = d.progress; // 0..1
+  const emaT=d.targets, tSms=emaT.smsTotal, tVoice=Math.round(tSms*emaT.voiceShare);
+  d.email.sent[DAY_POINTS-1]  = Math.round(emaT.emailSent * p);
+  d.email.recv[DAY_POINTS-1]  = Math.round(emaT.emailRecv * p);
+  d.email.repl[DAY_POINTS-1]  = Math.round(emaT.emailRepl * p);
+  d.msg.sms[DAY_POINTS-1]     = Math.round(tSms * p);
+  d.msg.voice[DAY_POINTS-1]   = Math.round(tVoice * p);
+  d.don.usd[DAY_POINTS-1]     = Math.round(d.targets.donationsUSD * p * (0.8 + 0.4*Math.min(1, Math.sin(p*Math.PI)))); // morning/evening bumps
+  d.don.count[DAY_POINTS-1]   = Math.round(d.don.usd[DAY_POINTS-1] / d.targets.avgTicket);
+
+  // KPIs
+  const lastC = d.polling.c.at(-1)/100, lastA = d.polling.a.at(-1)/100;
+  document.getElementById("kpiPoll").textContent = fmtPct(lastC);
+  document.getElementById("kpiLead").textContent = "Lead vs #2: " + ((lastC-lastA)*100).toFixed(1) + "%";
+  document.getElementById("kpiTurnout").textContent = d.turnout;
+  const riskEl = document.getElementById("kpiRisk"); riskEl.textContent = "Risk " + d.risk; riskEl.className = "muted mono " + (d.risk==="low"?"ok":"warn");
+  document.getElementById("kpiDon").textContent = fmtUSD(d.don.usd.at(-1));
+  document.getElementById("kpiAvg").textContent = "$"+d.targets.avgTicket.toFixed(2);
+  document.getElementById("kpiComms").textContent = (d.msg.sms.at(-1)+d.msg.voice.at(-1)).toLocaleString()+" msgs";
+  document.getElementById("kpiEmailRt").textContent = d.targets.emailRT.toFixed(1)+"h";
+
+  // Emails detail + sentiment
+  document.getElementById("emailSentToday").textContent = d.email.sent.at(-1).toLocaleString();
+  document.getElementById("emailRecvToday").textContent = d.email.recv.at(-1).toLocaleString();
+  document.getElementById("emailReplToday").textContent = d.email.repl.at(-1).toLocaleString();
+  document.getElementById("emailAvgRt").textContent = d.targets.emailRT.toFixed(1);
+  document.getElementById("emailPos").textContent = Math.round(d.email.sentiment.pos*100)+"%";
+  document.getElementById("emailNeg").textContent = Math.round(d.email.sentiment.neg*100)+"%";
+
+  // Messaging detail
+  document.getElementById("smsToday").textContent   = d.msg.sms.at(-1).toLocaleString();
+  document.getElementById("voiceToday").textContent = d.msg.voice.at(-1).toLocaleString();
+  document.getElementById("ctrToday").textContent   = Math.round(d.targets.ctr*100)+"%";
+  document.getElementById("rrToday").textContent    = Math.round(d.targets.rr*100)+"%";
+
+  // Donations panel
+  document.getElementById("smallShare").textContent = Math.round(d.targets.smallShare*100)+"%";
+  document.getElementById("donCount").textContent   = d.don.count.at(-1).toLocaleString();
+  const last3 = d.don.usd.slice(-3); const tr = last3[2]>last3[1]&&last3[1]>last3[0]?"↑ up":(last3[2]<last3[1]&&last3[1]<last3[0]?"↓ down":"→ flat");
+  document.getElementById("donTrend").textContent = tr;
+  // Simple projected peak hour
+  const peakH = (p<0.5? (9+Math.round(2*Math.random())) : (19+Math.round(2*Math.random()))); 
+  document.getElementById("peakHour").textContent = String(peakH).padStart(2,"0")+":00";
+
+  // Meta labels
+  document.getElementById("pollingMeta").textContent = `${d.meta.candidate} • ${d.meta.party} • D-${d.meta.district} • ${d.meta.raceType}`;
+  document.getElementById("metaInfo").textContent = new Date(d.meta.generatedAt).toLocaleString();
+
+  // Charts
+  lineChart(document.getElementById("pollChart"), [d.polling.c, d.polling.a, d.polling.b], 0, 100, ["#5da9ff","#ff6b6b","#8df5c5"]);
+  barTriples(document.getElementById("emailChart"), d.email.sent, d.email.recv, d.email.repl);
+  lineChart(document.getElementById("msgChart"), [d.msg.sms, d.msg.voice], 0, 2500, ["#5da9ff","#ffb86b"]);
+  lineChart(document.getElementById("donChart"), [d.don.usd], 0, 30000, ["#8df5c5"]);
+
+  // Media
+  const mediaList=document.getElementById("mediaList"); mediaList.innerHTML="";
+  d.media.forEach(m=>{
+    const c = m.sentiment>0.1?"ok":(m.sentiment<-0.1?"bad":"muted");
+    const el=document.createElement("div");
+    el.className="headline";
+    el.innerHTML = `<span>${m.title}</span><span class="mono ${c}">${m.sentiment}</span><span class="tag">${m.trend}</span>`;
+    mediaList.appendChild(el);
+  });
+
+  // Adversaries
+  const advBody=document.querySelector("#advTable tbody"); advBody.innerHTML="";
+  d.adv.forEach(a=>{
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td>${a.name}</td><td>${a.poll}%</td><td>${fmtUSD(a.spendDaily)}</td><td>${a.pressSentiment}</td><td>${a.themes.join(", ")}</td>`;
+    advBody.appendChild(tr);
+  });
+}
+
+/* ========= Live engine ========= */
+function tick(){
+  if(!state.live || !state.data) return;
+  const d=state.data;
+  // advance progress (1 sec = speed minutes)
+  const increment = state.speed / (24*60); // fraction of day per second
+  d.progress = Math.min(1, d.progress + increment);
+
+  // small polling wiggle within bounds
+  const wobble = (arr, floor, ceil)=>{ const i=arr.length-1; const next = clamp(arr[i] + (Math.random()-0.5)*0.2, floor*100, ceil*100); arr[i]=+next.toFixed(1); };
+  wobble(d.polling.c,0.38,0.54);
+  wobble(d.polling.a,0.18,0.50);
+  d.polling.b[d.polling.b.length-1] = +(100 - d.polling.c.at(-1) - d.polling.a.at(-1)).toFixed(1);
+
+  renderAll();
+
+  // Day rollover
+  if(d.progress >= 1){
+    // shift arrays left, lock in "today" as yesterday, push fresh slot
+    ["email","msg","don"].forEach(key=>{
+      Object.keys(d[key]).forEach(k=>{
+        if(Array.isArray(d[key][k])){
+          d[key][k].shift();
+          d[key][k].push(0);
+        }
+      });
+    });
+    ["c","a","b"].forEach(k=>{ d.polling[k].shift(); d.polling[k].push(d.polling[k].at(-1)); });
+    d.days.shift(); d.days.push(new Date().toISOString().slice(0,10));
+
+    // new daily targets & reset progress
+    state.data.targets = generateData({
+      candidate:d.meta.candidate, party:d.meta.party, district:d.meta.district, raceType:d.meta.raceType, seedSalt:state.seedSalt
+    }).targets;
+    state.data.progress=0;
+  }
+}
+
+/* ========= Actions ========= */
+function readInputs(){
+  return {
+    candidate: document.getElementById("inpName").value || "Alex Rivera",
+    party: document.getElementById("inpParty").value,
+    district: document.getElementById("inpDistrict").value || 13,
+    raceType: document.getElementById("inpRace").value
+  };
+}
+function newData(seedSalt=""){
+  state.seedSalt = seedSalt;
+  state.data = generateData({...readInputs(), seedSalt});
+  document.getElementById("metaSeed").textContent = "seed: " + state.data.meta.seed.slice(0,18)+"...";
+  renderAll();
+}
+function exportJSON(){
+  if(!state.data) return;
+  const blob = new Blob([JSON.stringify(state.data,null,2)], {type:"application/json"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="campaignData.json"; a.click();
+}
+
+/* ========= Wire up ========= */
+document.getElementById("btnGenerate").addEventListener("click", ()=> newData(""));
+document.getElementById("btnRegen").addEventListener("click", ()=> newData(Math.random().toString(36).slice(2)));
+document.getElementById("btnExport").addEventListener("click", exportJSON);
+document.getElementById("btnToggle").addEventListener("click", ()=>{
+  state.live = !state.live;
+  document.getElementById("liveState").textContent = state.live?"On":"Off";
+  document.getElementById("liveState").className = state.live?"ok":"bad";
+});
+document.getElementById("speedSel").addEventListener("change", e=>{
+  state.speed = +e.target.value;
+  document.getElementById("speedNote").textContent = String(state.speed);
+});
+
+// Start
+newData("");
+state.tickId = setInterval(tick, 1000);
+</script>
+</body>
+</html>
